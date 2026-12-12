@@ -50,6 +50,12 @@ class Settings:
         self.ws_reconnect_grace_seconds: float = float(
             os.getenv("WS_RECONNECT_GRACE_SECONDS", "2.5")
         )
+        self.ws_empty_meeting_grace_seconds: float = float(
+            os.getenv("WS_EMPTY_MEETING_GRACE_SECONDS", "30")
+        )
+        self.ws_stale_active_meeting_seconds: float = float(
+            os.getenv("WS_STALE_ACTIVE_MEETING_SECONDS", "1800")
+        )
         self.ws_max_message_bytes: int = int(
             os.getenv("WS_MAX_MESSAGE_BYTES", "65536")
         )

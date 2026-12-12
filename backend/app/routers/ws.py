@@ -1,18 +1,20 @@
 import asyncio
-from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
-from typing import Any, Dict, Generator, Optional
+from typing import Any, Dict, Optional
 import uuid
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.database import get_db
 from app.models.meeting import Meeting
 from app.models.participant import Participant
+from app.services.lifecycle import (
+    auto_end_empty_meeting_for_app,
+    mark_participant_left_for_app,
+    scoped_db_from_app,
+)
 from app.services.ws_manager import ActiveConnection, ws_manager
 from app.utils.ice import build_ice_servers_for_participant
 from app.utils.meeting_code import is_valid_meeting_code, normalize_meeting_code
@@ -23,43 +25,6 @@ router = APIRouter(tags=["WebSocket Signaling"])
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-@contextmanager
-def _scoped_db(websocket: WebSocket) -> Generator[Session, None, None]:
-    provider = websocket.app.dependency_overrides.get(get_db, get_db)
-    gen = provider()
-    db = next(gen)
-    try:
-        yield db
-    finally:
-        try:
-            next(gen)
-        except StopIteration:
-            pass
-
-
-def _mark_participant_left_in_db(
-    websocket: WebSocket, meeting_code: str, participant_id: int
-) -> None:
-    try:
-        with _scoped_db(websocket) as db:
-            meeting = db.scalar(
-                select(Meeting).where(Meeting.meeting_code == meeting_code)
-            )
-            if meeting is None:
-                return
-            participant = db.scalar(
-                select(Participant).where(
-                    Participant.id == participant_id,
-                    Participant.meeting_id == meeting.id,
-                )
-            )
-            if participant is not None and participant.left_at is None:
-                participant.left_at = utc_now()
-                db.commit()
-    except Exception:
-        pass
 
 
 async def _send_error(
@@ -131,7 +96,7 @@ async def meeting_websocket(websocket: WebSocket, meeting_code: str) -> None:
         return
 
     # Validate meeting and participant membership in SQLite
-    with _scoped_db(websocket) as db:
+    with scoped_db_from_app(websocket.app) as db:
         meeting = db.scalar(select(Meeting).where(Meeting.meeting_code == code))
         if meeting is None:
             await _send_error(websocket, "not_found", "Meeting not found.")
@@ -424,7 +389,7 @@ async def meeting_websocket(websocket: WebSocket, meeting_code: str) -> None:
                     continue
 
                 # Invalidate session in SQLite so removed guest cannot reconnect with same token
-                _mark_participant_left_in_db(websocket, code, target_id)
+                mark_participant_left_for_app(websocket.app, code, target_id)
 
                 await ws_manager.send_to_participant(
                     code,
@@ -450,7 +415,11 @@ async def meeting_websocket(websocket: WebSocket, meeting_code: str) -> None:
                 participant_id=participant_id,
                 connection_id=conn_id,
                 grace_seconds=settings.ws_reconnect_grace_seconds,
-                on_final_disconnect=lambda mc, pid: _mark_participant_left_in_db(
-                    websocket, mc, pid
+                on_final_disconnect=lambda mc, pid: mark_participant_left_for_app(
+                    websocket.app, mc, pid
+                ),
+                empty_grace_seconds=settings.ws_empty_meeting_grace_seconds,
+                on_empty_timeout=lambda mc: auto_end_empty_meeting_for_app(
+                    websocket.app, mc
                 ),
             )

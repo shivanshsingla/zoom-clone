@@ -1,7 +1,7 @@
 import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 import uuid
 
 from fastapi import WebSocket
@@ -43,6 +43,9 @@ class MeetingConnectionManager:
     def __init__(self) -> None:
         self.rooms: Dict[str, Dict[int, ActiveConnection]] = {}
         self.pending_disconnects: Dict[Tuple[str, int], asyncio.Task] = {}
+        self.occupied_meetings: Set[str] = set()
+        self.pending_empty_ends: Dict[str, asyncio.Task] = {}
+        self.room_generations: Dict[str, int] = {}
 
     def new_connection_id(self) -> str:
         return uuid.uuid4().hex
@@ -56,12 +59,70 @@ class MeetingConnectionManager:
     ) -> Optional[ActiveConnection]:
         return self.rooms.get(meeting_code, {}).get(participant_id)
 
+    def cancel_empty_meeting_termination(self, meeting_code: str) -> None:
+        """Invalidate any scheduled empty-room termination timer for meeting_code."""
+        self.room_generations[meeting_code] = (
+            self.room_generations.get(meeting_code, 0) + 1
+        )
+        pending_end = self.pending_empty_ends.pop(meeting_code, None)
+        if pending_end and not pending_end.done():
+            pending_end.cancel()
+
+    def schedule_empty_meeting_termination(
+        self,
+        meeting_code: str,
+        delay_seconds: float,
+        on_empty_timeout: Optional[Callable[[str], Any]] = None,
+    ) -> None:
+        """
+        Schedule automatic completion for a previously occupied meeting once empty.
+        Uses room_generations to prevent races with concurrent reconnects/joins.
+        """
+        if on_empty_timeout is None or meeting_code not in self.occupied_meetings:
+            return
+        if self.rooms.get(meeting_code):
+            return
+        if any(k[0] == meeting_code for k in self.pending_disconnects):
+            return
+
+        existing_task = self.pending_empty_ends.pop(meeting_code, None)
+        if existing_task and not existing_task.done():
+            existing_task.cancel()
+
+        expected_gen = self.room_generations.get(meeting_code, 0)
+
+        async def _delayed_empty_end() -> None:
+            try:
+                if delay_seconds > 0:
+                    await asyncio.sleep(delay_seconds)
+                if self.room_generations.get(meeting_code, 0) != expected_gen:
+                    return
+                if self.rooms.get(meeting_code):
+                    return
+                if any(k[0] == meeting_code for k in self.pending_disconnects):
+                    return
+                ended = on_empty_timeout(meeting_code)
+                if asyncio.iscoroutine(ended):
+                    ended = await ended
+                if ended:
+                    self.occupied_meetings.discard(meeting_code)
+            except asyncio.CancelledError:
+                pass
+            finally:
+                if self.pending_empty_ends.get(meeting_code) is asyncio.current_task():
+                    self.pending_empty_ends.pop(meeting_code, None)
+
+        self.pending_empty_ends[meeting_code] = asyncio.create_task(_delayed_empty_end())
+
     async def register_connection(self, conn: ActiveConnection) -> bool:
         """
         Register an authenticated connection.
         Returns True if participant is newly active in the room (should broadcast join),
         or False if replacing/reconnecting an existing active participant session.
         """
+        self.occupied_meetings.add(conn.meeting_code)
+        self.cancel_empty_meeting_termination(conn.meeting_code)
+
         key = (conn.meeting_code, conn.participant_id)
         pending = self.pending_disconnects.pop(key, None)
         if pending and not pending.done():
@@ -131,11 +192,14 @@ class MeetingConnectionManager:
         connection_id: str,
         grace_seconds: float,
         on_final_disconnect: Callable[[str, int], None],
+        empty_grace_seconds: float = 0.0,
+        on_empty_timeout: Optional[Callable[[str], Any]] = None,
     ) -> None:
         """
         Handle unexpected WebSocket close.
         If connection_id is already stale (superseded by refresh), do nothing.
-        Otherwise wait grace_seconds; if participant did not reconnect, finalize departure.
+        Otherwise wait grace_seconds; if participant did not reconnect, finalize departure,
+        and schedule meeting auto-termination if no participants remain connected.
         """
         room = self.rooms.get(meeting_code)
         if not room:
@@ -156,6 +220,10 @@ class MeetingConnectionManager:
                         "reason": "disconnected",
                     },
                 )
+                if not self.rooms.get(meeting_code):
+                    self.schedule_empty_meeting_termination(
+                        meeting_code, empty_grace_seconds, on_empty_timeout
+                    )
             return
 
         key = (meeting_code, participant_id)
@@ -178,14 +246,25 @@ class MeetingConnectionManager:
                         },
                     )
             except asyncio.CancelledError:
-                pass
+                return
             finally:
-                self.pending_disconnects.pop(key, None)
+                if self.pending_disconnects.get(key) is asyncio.current_task():
+                    self.pending_disconnects.pop(key, None)
+
+            if not self.rooms.get(meeting_code):
+                self.schedule_empty_meeting_termination(
+                    meeting_code, empty_grace_seconds, on_empty_timeout
+                )
 
         self.pending_disconnects[key] = asyncio.create_task(_delayed_cleanup())
 
     async def handle_explicit_leave(
-        self, meeting_code: str, participant_id: int, reason: str = "left"
+        self,
+        meeting_code: str,
+        participant_id: int,
+        reason: str = "left",
+        empty_grace_seconds: float = 0.0,
+        on_empty_timeout: Optional[Callable[[str], Any]] = None,
     ) -> None:
         """Immediately remove participant and notify peers (REST leave or host remove)."""
         key = (meeting_code, participant_id)
@@ -215,8 +294,15 @@ class MeetingConnectionManager:
             },
         )
 
+        if not self.rooms.get(meeting_code):
+            self.schedule_empty_meeting_termination(
+                meeting_code, empty_grace_seconds, on_empty_timeout
+            )
+
     async def broadcast_meeting_ended(self, meeting_code: str) -> None:
         """Notify every connected peer that the host ended the meeting and close room."""
+        self.cancel_empty_meeting_termination(meeting_code)
+        self.occupied_meetings.discard(meeting_code)
         room = self.rooms.pop(meeting_code, {})
         for key in [k for k in list(self.pending_disconnects.keys()) if k[0] == meeting_code]:
             task = self.pending_disconnects.pop(key, None)
@@ -235,6 +321,20 @@ class MeetingConnectionManager:
                 await conn.websocket.close(code=1000, reason="Meeting ended")
             except Exception:
                 pass
+
+    async def shutdown(self) -> None:
+        """Cancel all background disconnect/empty-room timers during app shutdown."""
+        for task in list(self.pending_disconnects.values()):
+            if not task.done():
+                task.cancel()
+        self.pending_disconnects.clear()
+        for task in list(self.pending_empty_ends.values()):
+            if not task.done():
+                task.cancel()
+        self.pending_empty_ends.clear()
+        self.rooms.clear()
+        self.occupied_meetings.clear()
+        self.room_generations.clear()
 
 
 ws_manager = MeetingConnectionManager()

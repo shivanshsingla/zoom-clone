@@ -12,14 +12,33 @@ from app.config import get_settings
 from app.database import get_db, init_db
 from app.routers import meetings, participants, users, ws
 from app.schemas.common import HealthResponse
+from app.services.lifecycle import (
+    auto_end_empty_meeting_for_app,
+    reconcile_active_meetings_on_startup,
+)
+from app.services.ws_manager import ws_manager
 
 settings = get_settings()
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(app_instance: FastAPI):
     init_db()
+    current_settings = get_settings()
+    stale_occupied_codes = reconcile_active_meetings_on_startup(
+        app_instance, current_settings.ws_stale_active_meeting_seconds
+    )
+    for code in stale_occupied_codes:
+        ws_manager.occupied_meetings.add(code)
+        ws_manager.schedule_empty_meeting_termination(
+            code,
+            delay_seconds=current_settings.ws_empty_meeting_grace_seconds,
+            on_empty_timeout=lambda mc: auto_end_empty_meeting_for_app(
+                app_instance, mc, force_close_orphaned_participants=True
+            ),
+        )
     yield
+    await ws_manager.shutdown()
 
 
 app = FastAPI(

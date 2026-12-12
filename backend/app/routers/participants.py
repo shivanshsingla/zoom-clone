@@ -1,9 +1,10 @@
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.models.participant import Participant
 from app.schemas.meeting import MeetingPublicResponse
@@ -15,7 +16,9 @@ from app.schemas.participant import (
     ParticipantPublicResponse,
 )
 from app.services import meeting_service, participant_service
+from app.services.lifecycle import auto_end_empty_meeting_for_app
 from app.services.ws_manager import ws_manager
+from app.utils.meeting_code import normalize_meeting_code
 from app.utils.ice import build_ice_servers_for_participant
 from app.utils.security import extract_bearer_or_header, hash_token, verify_token
 
@@ -63,7 +66,7 @@ def get_ice_servers_endpoint(
     response_model=JoinMeetingResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def join_meeting_endpoint(
+async def join_meeting_endpoint(
     meeting_code: str,
     payload: JoinMeetingRequest,
     x_host_token: Optional[str] = Header(default=None, alias="X-Host-Token"),
@@ -73,6 +76,7 @@ def join_meeting_endpoint(
     participant, session_token, meeting = participant_service.join_meeting(
         db, meeting_code, payload, host_token=x_host_token
     )
+    ws_manager.cancel_empty_meeting_termination(meeting.meeting_code)
     return JoinMeetingResponse(
         participant=ParticipantPublicResponse.model_validate(participant),
         session_token=session_token,
@@ -104,6 +108,7 @@ def list_participants_endpoint(
 
 @router.post("/{meeting_code}/leave", response_model=LeaveMeetingResponse)
 async def leave_meeting_endpoint(
+    request: Request,
     meeting_code: str,
     x_session_token: Optional[str] = Header(default=None, alias="X-Session-Token"),
     authorization: Optional[str] = Header(default=None),
@@ -112,8 +117,14 @@ async def leave_meeting_endpoint(
     """Record a participant's departure and immediately broadcast departure over WebSocket."""
     session_cred = extract_bearer_or_header(x_session_token, authorization)
     participant = participant_service.leave_meeting(db, meeting_code, session_cred)
+    settings = get_settings()
+    norm_code = normalize_meeting_code(meeting_code)
     await ws_manager.handle_explicit_leave(
-        meeting_code.replace(" ", "").replace("-", ""), participant.id, reason="left"
+        norm_code,
+        participant.id,
+        reason="left",
+        empty_grace_seconds=settings.ws_empty_meeting_grace_seconds,
+        on_empty_timeout=lambda mc: auto_end_empty_meeting_for_app(request.app, mc),
     )
     return LeaveMeetingResponse(
         status="left",

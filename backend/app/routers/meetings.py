@@ -13,6 +13,8 @@ from app.schemas.meeting import (
     UpdateMeetingRequest,
 )
 from app.services import meeting_service
+from app.services.ws_manager import ws_manager
+from app.utils.meeting_code import normalize_meeting_code
 from app.utils.security import extract_bearer_or_header
 
 router = APIRouter(prefix="/api/meetings", tags=["Meetings"])
@@ -105,7 +107,7 @@ def update_meeting_endpoint(
 
 
 @router.delete("/{meeting_code}")
-def delete_meeting_endpoint(
+async def delete_meeting_endpoint(
     meeting_code: str,
     x_host_token: Optional[str] = Header(default=None, alias="X-Host-Token"),
     authorization: Optional[str] = Header(default=None),
@@ -114,6 +116,8 @@ def delete_meeting_endpoint(
     """Delete a scheduled meeting or cancel an active meeting (host only)."""
     token = extract_bearer_or_header(x_host_token, authorization)
     outcome = meeting_service.delete_or_cancel_meeting(db, meeting_code, token)
+    if outcome == "cancelled":
+        await ws_manager.broadcast_meeting_ended(normalize_meeting_code(meeting_code))
     return {
         "status": outcome,
         "meeting_code": meeting_code,
