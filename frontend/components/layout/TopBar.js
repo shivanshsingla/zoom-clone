@@ -24,18 +24,18 @@ export function TopBar({
   const { showToast } = useToast();
 
   return (
-    <header className="sticky top-0 z-30 flex h-[56px] w-full items-center justify-between border-b border-[var(--border-default)] bg-white px-4">
+    <header className="sticky top-0 z-30 flex h-[56px] w-full items-center justify-between bg-[var(--bg-rail)] px-4">
       {/* Left Brand + Primary Nav */}
       <div className="flex items-center gap-5">
         <Link href="/" className="flex items-center gap-2.5 focus:outline-none">
           <ZoomWordmark className="h-[19px] w-auto" />
-          <span className="hidden h-4 w-[1px] bg-[#d8dde3] sm:inline-block" aria-hidden="true" />
+          <span className="hidden h-4 w-[1px] bg-[#d4d7dd] sm:inline-block" aria-hidden="true" />
           <span className="hidden text-[17px] font-semibold tracking-tight text-[var(--text-primary)] sm:inline">
             Workplace
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 lg:flex" aria-label="Primary links">
+        <nav className="hidden items-center gap-4 lg:flex xl:gap-5" aria-label="Primary links">
           <button
             type="button"
             onClick={() =>
@@ -43,7 +43,7 @@ export function TopBar({
                 type: "info",
               })
             }
-            className="flex items-center gap-1 text-[13px] font-medium text-[var(--text-body)] hover:text-[var(--zoom-blue-primary)]"
+            className="flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-[var(--text-body)] hover:text-[var(--zoom-blue-primary)]"
           >
             <span>Discover products</span>
             <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
@@ -55,7 +55,7 @@ export function TopBar({
                 type: "info",
               })
             }
-            className="text-[13px] font-medium text-[var(--text-body)] hover:text-[var(--zoom-blue-primary)]"
+            className="whitespace-nowrap text-[13px] font-medium text-[var(--text-body)] hover:text-[var(--zoom-blue-primary)]"
           >
             Pricing
           </button>
@@ -97,7 +97,7 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenSearch}
-          className="flex h-[32px] w-[124px] items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bg-surface-subtle)] px-2.5 text-[13px] text-[var(--text-muted)] transition-colors hover:bg-[#e6e9ed] sm:w-[180px] sm:gap-2 sm:px-3 lg:w-[210px]"
+          className="flex h-[32px] w-[124px] items-center justify-center gap-1.5 rounded-[8px] bg-[var(--bg-surface-subtle)] px-2.5 text-[13px] text-[var(--text-muted)] transition-colors hover:bg-[#e6e9ed] sm:w-[164px] sm:gap-2 sm:px-3 xl:w-[210px]"
           aria-label="Search meetings (Command+K)"
         >
           <Search className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
@@ -110,7 +110,7 @@ export function TopBar({
         <button
           type="button"
           onClick={() => router.push("/settings")}
-          className="hidden text-[13px] font-medium text-[var(--text-body)] hover:text-[var(--zoom-blue-primary)] xl:inline-block"
+          className="hidden whitespace-nowrap text-[13px] font-medium text-[var(--text-body)] hover:text-[var(--zoom-blue-primary)] xl:inline-block"
         >
           Admin Center
         </button>

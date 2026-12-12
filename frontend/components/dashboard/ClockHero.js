@@ -17,10 +17,10 @@ export function ClockHero() {
 
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="text-[38px] font-semibold leading-[1.15] tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
+      <div className="text-[40px] font-semibold leading-[1.12] tracking-[-0.025em] text-[var(--text-primary)] tabular-nums sm:text-[42px]">
         {now ? formatTimeClock(now) : "--:--"}
       </div>
-      <div className="mt-1 text-[14px] font-normal text-[var(--text-muted)]">
+      <div className="mt-1 text-[13.5px] font-normal text-[var(--text-muted)]">
         {now ? formatFullDate(now) : "Loading date..."}
       </div>
     </div>

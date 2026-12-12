@@ -85,18 +85,32 @@ function toUtcIsoFromSelectedTimezone(dateStr, timeStr, period, timezoneLabel) {
   return new Date(wallClockMs - offsetMinutes * 60 * 1000).toISOString();
 }
 
-export function ScheduleForm() {
+export function ScheduleForm({
+  initialDate = "",
+  initialTime = "",
+  initialPeriod = "",
+  returnTo = "",
+} = {}) {
   const router = useRouter();
   const { showToast } = useToast();
   const [defaultTz] = useState(() => getDefaultTimezoneLabel());
   const [defaults] = useState(() => getDefaultScheduleValues(defaultTz));
 
+  const validInitialDate = /^\d{4}-\d{2}-\d{2}$/.test(initialDate)
+    ? initialDate
+    : defaults.dateStr;
+  const validInitialTime = TIME_OPTIONS.includes(initialTime)
+    ? initialTime
+    : defaults.timeStr;
+  const validInitialPeriod =
+    initialPeriod === "AM" || initialPeriod === "PM" ? initialPeriod : defaults.period;
+
   const [title, setTitle] = useState("My Meeting");
   const [showDescription, setShowDescription] = useState(false);
   const [description, setDescription] = useState("");
-  const [dateStr, setDateStr] = useState(defaults.dateStr);
-  const [timeStr, setTimeStr] = useState(defaults.timeStr);
-  const [period, setPeriod] = useState(defaults.period);
+  const [dateStr, setDateStr] = useState(validInitialDate);
+  const [timeStr, setTimeStr] = useState(validInitialTime);
+  const [period, setPeriod] = useState(validInitialPeriod);
   const [durationHr, setDurationHr] = useState(0);
   const [durationMin, setDurationMin] = useState(40);
   const [timezone, setTimezone] = useState(defaultTz);
@@ -152,7 +166,11 @@ export function ScheduleForm() {
       });
 
       showToast("Meeting scheduled and saved to SQLite", { type: "success" });
-      router.push("/meetings?tab=upcoming");
+      if (returnTo === "list") {
+        router.push("/meetings?tab=upcoming");
+      } else {
+        router.push(`/meetings?date=${encodeURIComponent(dateStr)}`);
+      }
     } catch (err) {
       setSubmitError(err?.message || "Failed to schedule meeting.");
       setSaving(false);

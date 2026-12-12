@@ -48,6 +48,27 @@ class Meeting(Base):
     participant_video_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
     )
+    waiting_room_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    is_locked: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    allow_participant_unmute: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    allow_participant_video: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    allow_participant_chat: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    allow_participant_rename: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    allow_participant_share: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
     host_token_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False

@@ -105,7 +105,7 @@ export default function HomeDashboardPage() {
 
   return (
     <AppShell activeRail="home">
-      <div className="mx-auto flex max-w-[900px] flex-col items-center px-4 pb-8 pt-8 sm:pt-10">
+      <div className="mx-auto flex w-full max-w-[780px] flex-col items-center px-4 pb-8 pt-7 sm:pt-9">
         <ClockHero />
 
         <QuickActionGrid

@@ -159,6 +159,13 @@ export function mapBackendMeeting(m) {
     backend_status: m.status,
     host_video_on: Boolean(m.host_video_enabled),
     participant_video_on: Boolean(m.participant_video_enabled),
+    waiting_room_enabled: Boolean(m.waiting_room_enabled),
+    is_locked: Boolean(m.is_locked),
+    allow_participant_unmute: m.allow_participant_unmute !== false,
+    allow_participant_video: m.allow_participant_video !== false,
+    allow_participant_chat: m.allow_participant_chat !== false,
+    allow_participant_rename: m.allow_participant_rename !== false,
+    allow_participant_share: m.allow_participant_share !== false,
     participant_count: m.participant_count ?? 0,
     created_at: m.created_at,
     started_at: m.started_at,
@@ -270,6 +277,14 @@ export async function validateMeetingCode(code) {
         valid: false,
         reason: "not_started",
         message: "This meeting has not started yet. Ask the host to start it first.",
+        meeting,
+      };
+    }
+    if (meeting.is_locked && !meeting.has_host_control) {
+      return {
+        valid: false,
+        reason: "locked",
+        message: "This meeting has been locked by the host.",
         meeting,
       };
     }
@@ -448,4 +463,63 @@ export async function endMeetingByCode(code) {
   clearParticipantSession(code);
   clearHostToken(code);
   return mapBackendMeeting(data);
+}
+
+export async function updateMeetingPermissionsByCode(code, permissions) {
+  const hostToken = getHostToken(code);
+  if (!hostToken) {
+    throw new ApiError("Only the host can modify meeting controls.", {
+      status: 403,
+      code: "forbidden",
+    });
+  }
+  const data = await apiRequest(`/api/meetings/${code}/permissions`, {
+    method: "PATCH",
+    headers: { "X-Host-Token": hostToken },
+    body: permissions,
+  });
+  return mapBackendMeeting(data);
+}
+
+/* ---------------- Workplace Chat API Helpers ---------------- */
+
+export async function fetchChatConversations({ signal } = {}) {
+  return apiRequest("/api/chat/conversations", { signal });
+}
+
+export async function createChatConversation({ title, isStarred = false }) {
+  return apiRequest("/api/chat/conversations", {
+    method: "POST",
+    body: { title, is_starred: isStarred },
+  });
+}
+
+export async function fetchChatMessages(conversationId, { query = "", signal } = {}) {
+  const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  return apiRequest(`/api/chat/conversations/${conversationId}/messages${qs}`, {
+    signal,
+  });
+}
+
+export async function sendChatMessage(conversationId, { content }) {
+  return apiRequest(`/api/chat/conversations/${conversationId}/messages`, {
+    method: "POST",
+    body: { content },
+  });
+}
+
+export async function updateChatMessage(messageId, { content, isStarred } = {}) {
+  const body = {};
+  if (content !== undefined) body.content = content;
+  if (isStarred !== undefined) body.is_starred = isStarred;
+  return apiRequest(`/api/chat/messages/${messageId}`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export async function deleteChatMessage(messageId) {
+  return apiRequest(`/api/chat/messages/${messageId}`, {
+    method: "DELETE",
+  });
 }

@@ -36,7 +36,7 @@ export function AppShell({ activeRail = "home", children }) {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-[var(--bg-rail)]">
       <TopBar
         user={user}
         onOpenSearch={() => setSearchOpen(true)}
@@ -46,9 +46,9 @@ export function AppShell({ activeRail = "home", children }) {
 
       <div className="flex flex-1">
         <WorkspaceRail active={activeRail} />
-        <main className="flex flex-1 flex-col overflow-x-hidden pb-16 md:pb-4">
+        <main className="flex flex-1 flex-col overflow-x-hidden bg-white pb-16 md:mb-1.5 md:mr-1.5 md:rounded-[12px] md:border md:border-[#e4e6ea] md:pb-3">
           <div className="flex-1">{children}</div>
-          <footer className="mt-auto px-6 py-2.5 text-center text-[11px] text-[var(--text-subtle)]">
+          <footer className="mt-auto px-6 py-2 text-center text-[11px] text-[var(--text-subtle)]">
             Independent full-stack assignment prototype — not an official Zoom Communications service.
           </footer>
         </main>

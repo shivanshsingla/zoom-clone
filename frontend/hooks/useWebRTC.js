@@ -21,6 +21,7 @@ export function useWebRTC({
   iceServers = DEFAULT_ICE_SERVERS,
   localStream,
   screenStream,
+  outgoingAudioTrack = null,
   sendSignal,
 }) {
   const [remoteStreams, setRemoteStreams] = useState({});
@@ -45,7 +46,8 @@ export function useWebRTC({
     sendSignalRef.current = sendSignal;
   }, [sendSignal]);
 
-  const activeAudioTrack = localStream?.getAudioTracks?.()[0] || null;
+  const activeAudioTrack =
+    outgoingAudioTrack || localStream?.getAudioTracks?.()[0] || null;
   const activeVideoTrack =
     screenStream?.getVideoTracks?.()[0] || localStream?.getVideoTracks?.()[0] || null;
 

@@ -30,6 +30,7 @@ class ParticipantPublicResponse(BaseModel):
     user_id: Optional[int] = None
     display_name: str
     role: Literal["host", "participant"]
+    admitted: bool = True
     joined_at: datetime
     left_at: Optional[datetime] = None
 
@@ -44,6 +45,7 @@ class JoinMeetingResponse(BaseModel):
     session_token: str
     meeting_code: str
     meeting_status: str
+    admitted: bool = True
 
 
 class LeaveMeetingResponse(BaseModel):

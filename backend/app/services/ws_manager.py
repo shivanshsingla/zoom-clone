@@ -15,9 +15,12 @@ class ActiveConnection:
     participant_id: int
     display_name: str
     role: str
+    admitted: bool = True
     audio_on: bool = True
     video_on: bool = True
     screen_sharing: bool = False
+    hand_raised: bool = False
+    status_badge: Optional[str] = None
     connected_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def to_public_dict(self) -> Dict[str, Any]:
@@ -28,6 +31,15 @@ class ActiveConnection:
             "audio_on": self.audio_on,
             "video_on": self.video_on,
             "screen_sharing": self.screen_sharing,
+            "hand_raised": self.hand_raised,
+            "status_badge": self.status_badge,
+        }
+
+    def to_waiting_dict(self) -> Dict[str, Any]:
+        return {
+            "participant_id": self.participant_id,
+            "display_name": self.display_name,
+            "joined_at": self.connected_at.isoformat(),
         }
 
 
@@ -42,6 +54,8 @@ class MeetingConnectionManager:
 
     def __init__(self) -> None:
         self.rooms: Dict[str, Dict[int, ActiveConnection]] = {}
+        self.waiting_rooms: Dict[str, Dict[int, ActiveConnection]] = {}
+        self.room_permissions: Dict[str, Dict[str, bool]] = {}
         self.pending_disconnects: Dict[Tuple[str, int], asyncio.Task] = {}
         self.occupied_meetings: Set[str] = set()
         self.pending_empty_ends: Dict[str, asyncio.Task] = {}
@@ -53,6 +67,56 @@ class MeetingConnectionManager:
     def get_room_participants(self, meeting_code: str) -> List[Dict[str, Any]]:
         room = self.rooms.get(meeting_code, {})
         return [conn.to_public_dict() for conn in room.values()]
+
+    def get_waiting_participants(self, meeting_code: str) -> List[Dict[str, Any]]:
+        waiting = self.waiting_rooms.get(meeting_code, {})
+        return [conn.to_waiting_dict() for conn in waiting.values()]
+
+    def get_waiting_connection(
+        self, meeting_code: str, participant_id: int
+    ) -> Optional[ActiveConnection]:
+        return self.waiting_rooms.get(meeting_code, {}).get(participant_id)
+
+    def set_room_permissions(self, meeting_code: str, perms: Dict[str, bool]) -> None:
+        self.room_permissions[meeting_code] = dict(perms)
+
+    def get_room_permissions(self, meeting_code: str) -> Optional[Dict[str, bool]]:
+        return self.room_permissions.get(meeting_code)
+
+    async def register_waiting_connection(self, conn: ActiveConnection) -> None:
+        waiting = self.waiting_rooms.setdefault(conn.meeting_code, {})
+        previous = waiting.get(conn.participant_id)
+        waiting[conn.participant_id] = conn
+        if previous is not None and previous.connection_id != conn.connection_id:
+            try:
+                await previous.websocket.close(code=4001, reason="Replaced by newer connection")
+            except Exception:
+                pass
+
+    def pop_waiting_connection(
+        self, meeting_code: str, participant_id: int, connection_id: Optional[str] = None
+    ) -> Optional[ActiveConnection]:
+        waiting = self.waiting_rooms.get(meeting_code)
+        if not waiting:
+            return None
+        current = waiting.get(participant_id)
+        if current is None:
+            return None
+        if connection_id is not None and current.connection_id != connection_id:
+            return None
+        removed = waiting.pop(participant_id)
+        if not waiting:
+            self.waiting_rooms.pop(meeting_code, None)
+        return removed
+
+    async def send_to_hosts(self, meeting_code: str, payload: Dict[str, Any]) -> None:
+        room = self.rooms.get(meeting_code, {})
+        for conn in list(room.values()):
+            if conn.role == "host":
+                try:
+                    await conn.websocket.send_json(payload)
+                except Exception:
+                    pass
 
     def get_connection(
         self, meeting_code: str, participant_id: int
@@ -300,16 +364,18 @@ class MeetingConnectionManager:
             )
 
     async def broadcast_meeting_ended(self, meeting_code: str) -> None:
-        """Notify every connected peer that the host ended the meeting and close room."""
+        """Notify every connected & waiting peer that the host ended the meeting and close room."""
         self.cancel_empty_meeting_termination(meeting_code)
         self.occupied_meetings.discard(meeting_code)
+        self.room_permissions.pop(meeting_code, None)
         room = self.rooms.pop(meeting_code, {})
+        waiting = self.waiting_rooms.pop(meeting_code, {})
         for key in [k for k in list(self.pending_disconnects.keys()) if k[0] == meeting_code]:
             task = self.pending_disconnects.pop(key, None)
             if task and not task.done():
                 task.cancel()
 
-        for conn in list(room.values()):
+        for conn in list(room.values()) + list(waiting.values()):
             try:
                 await conn.websocket.send_json(
                     {
@@ -333,6 +399,8 @@ class MeetingConnectionManager:
                 task.cancel()
         self.pending_empty_ends.clear()
         self.rooms.clear()
+        self.waiting_rooms.clear()
+        self.room_permissions.clear()
         self.occupied_meetings.clear()
         self.room_generations.clear()
 

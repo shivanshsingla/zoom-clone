@@ -158,6 +158,17 @@ class UpdateMeetingRequest(BaseModel):
         return self
 
 
+class MeetingPermissionsUpdateRequest(BaseModel):
+    waiting_room_enabled: Optional[bool] = None
+    is_locked: Optional[bool] = None
+    allow_participant_unmute: Optional[bool] = None
+    allow_participant_video: Optional[bool] = None
+    allow_participant_chat: Optional[bool] = None
+    allow_participant_rename: Optional[bool] = None
+    allow_participant_share: Optional[bool] = None
+    turn_all_off: Optional[bool] = None
+
+
 class MeetingPublicResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -176,6 +187,13 @@ class MeetingPublicResponse(BaseModel):
     status: Literal["scheduled", "active", "completed", "cancelled"]
     host_video_enabled: bool
     participant_video_enabled: bool
+    waiting_room_enabled: bool = False
+    is_locked: bool = False
+    allow_participant_unmute: bool = True
+    allow_participant_video: bool = True
+    allow_participant_chat: bool = True
+    allow_participant_rename: bool = True
+    allow_participant_share: bool = True
     participant_count: int = 0
     created_at: datetime
     started_at: Optional[datetime] = None

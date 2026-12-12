@@ -8,6 +8,7 @@ from app.schemas.meeting import (
     InstantMeetingRequest,
     MeetingCreatedResponse,
     MeetingListResponse,
+    MeetingPermissionsUpdateRequest,
     MeetingPublicResponse,
     ScheduleMeetingRequest,
     UpdateMeetingRequest,
@@ -103,6 +104,27 @@ def update_meeting_endpoint(
     """Update a scheduled meeting's metadata (requires valid host credential)."""
     token = extract_bearer_or_header(x_host_token, authorization)
     meeting = meeting_service.update_meeting(db, meeting_code, payload, token)
+    return meeting_service.serialize_meeting(db, meeting)
+
+
+@router.patch("/{meeting_code}/permissions", response_model=MeetingPublicResponse)
+async def update_meeting_permissions_endpoint(
+    meeting_code: str,
+    payload: MeetingPermissionsUpdateRequest,
+    x_host_token: Optional[str] = Header(default=None, alias="X-Host-Token"),
+    authorization: Optional[str] = Header(default=None),
+    db: Session = Depends(get_db),
+) -> MeetingPublicResponse:
+    """Update host meeting controls & participant permissions (host only)."""
+    token = extract_bearer_or_header(x_host_token, authorization)
+    meeting = meeting_service.update_meeting_permissions(db, meeting_code, payload, token)
+    await ws_manager.broadcast_to_room(
+        meeting.meeting_code,
+        {
+            "type": "permissions_updated",
+            "permissions": meeting_service.meeting_permissions_dict(meeting),
+        },
+    )
     return meeting_service.serialize_meeting(db, meeting)
 
 

@@ -46,6 +46,7 @@ def get_ice_servers_endpoint(
                 Participant.meeting_id == meeting.id,
                 Participant.session_token_hash == token_hash,
                 Participant.left_at.is_(None),
+                Participant.admitted.is_(True),
             )
         )
         if participant is not None:
@@ -82,6 +83,7 @@ async def join_meeting_endpoint(
         session_token=session_token,
         meeting_code=meeting.meeting_code,
         meeting_status=meeting.status,
+        admitted=bool(participant.admitted),
     )
 
 

@@ -15,7 +15,10 @@ HTTP REST polling cannot push instant events (like a host ending the meeting or 
 ---
 
 ## 2. How WebRTC Works (Offer, Answer & ICE)
-1. **Media Capture:** `useMediaDevices` calls `navigator.mediaDevices.getUserMedia()` (and `getDisplayMedia()` for screen share) to get a local `MediaStream` containing audio/video `MediaStreamTrack`s.
+1. **Media Capture & Hardware Release:** `useMediaDevices` calls `navigator.mediaDevices.getUserMedia()` (and `getDisplayMedia()` for screen share) to manage audio/video tracks:
+   - Turning **Stop Video** stops all application-owned camera tracks (`MediaStreamTrack.stop()`), releases the physical webcam indicator LED, leaves microphone audio active, and swaps outgoing WebRTC video senders to `null` via `RTCRtpSender.replaceTrack(null)` without SDP renegotiation.
+   - Turning **Video** back on reacquires the selected camera device (`selectedVideoId`) and restores video across peer connections via `replaceTrack(newVideoTrack)`.
+   - Screen sharing with **Share sound** mixes microphone and captured display audio in a Web Audio `AudioContext` -> `MediaStreamAudioDestinationNode` without routing to `ctx.destination` (avoiding local feedback) so muting the microphone (`micGain.gain.value = 0` / track mute) does not mute shared screen/tab audio. If the browser/source returns no audio track, sharing continues as video-only with an explicit notice.
 2. **Peer Connection (`RTCPeerConnection`):** For every remote participant in the room, `useWebRTC` creates one `RTCPeerConnection` with pre-allocated `sendrecv` audio and video transceivers.
    - Pre-allocating transceivers means a participant who denies camera/mic permission can **still receive** remote audio/video, and can later turn on their mic/cam via `sender.replaceTrack()` without recreating connections.
 3. **SDP Offer & Answer:**

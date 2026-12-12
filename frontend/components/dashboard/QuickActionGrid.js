@@ -32,14 +32,17 @@ export function QuickActionGrid({
   const todayDay = String(new Date().getDate());
 
   return (
-    <div className="mt-6 flex items-start justify-center gap-8 sm:gap-10">
-      {/* Orange New Meeting Tile + Dropdown Caret */}
+    <div
+      data-testid="quick-action-grid"
+      className="mt-6 grid w-[312px] grid-cols-3 sm:w-[336px]"
+    >
+      {/* Column 1: Orange New Meeting Tile + Centered Label with non-shifting Caret */}
       <div className="relative flex flex-col items-center" ref={menuRef}>
         <button
           type="button"
           disabled={creatingInstant}
           onClick={() => onNewMeeting({ startWithVideo })}
-          className="flex h-[56px] w-[56px] items-center justify-center rounded-[16px] bg-[var(--zoom-orange-meeting)] text-white shadow-sm transition-all hover:bg-[var(--zoom-orange-hover)] active:scale-[0.97] disabled:cursor-wait disabled:opacity-70"
+          className="flex h-[58px] w-[58px] items-center justify-center rounded-[16px] bg-[var(--zoom-orange-meeting)] text-white shadow-sm transition-all hover:bg-[var(--zoom-orange-hover)] active:scale-[0.97] disabled:cursor-wait disabled:opacity-70"
           aria-label="Start a new meeting"
         >
           <NewMeetingTileIcon />
@@ -50,10 +53,10 @@ export function QuickActionGrid({
           disabled={creatingInstant}
           onClick={() => setMenuOpen((v) => !v)}
           aria-expanded={menuOpen}
-          className="mt-2 flex items-center gap-0.5 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-60"
+          className="relative mt-2 inline-flex items-center justify-center text-[12px] font-normal text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-60"
         >
           <span>{creatingInstant ? "Starting..." : "New meeting"}</span>
-          <ChevronDown className="h-3.5 w-3.5" />
+          <ChevronDown className="absolute -right-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
         </button>
 
         {menuOpen && (
@@ -103,30 +106,30 @@ export function QuickActionGrid({
         )}
       </div>
 
-      {/* Blue Join Tile */}
+      {/* Column 2: Blue Join Tile (exact horizontal center) */}
       <div className="flex flex-col items-center">
         <button
           type="button"
           onClick={onOpenJoin}
-          className="flex h-[56px] w-[56px] items-center justify-center rounded-[16px] bg-[var(--zoom-blue-primary)] text-white shadow-sm transition-all hover:bg-[var(--zoom-blue-hover)] active:scale-[0.97]"
+          className="flex h-[58px] w-[58px] items-center justify-center rounded-[16px] bg-[var(--zoom-blue-primary)] text-white shadow-sm transition-all hover:bg-[var(--zoom-blue-hover)] active:scale-[0.97]"
           aria-label="Join a meeting"
         >
           <JoinTileIcon />
         </button>
-        <span className="mt-2 text-[12px] font-medium text-[var(--text-muted)]">Join</span>
+        <span className="mt-2 text-[12px] font-normal text-[var(--text-muted)]">Join</span>
       </div>
 
-      {/* Blue Schedule Tile */}
+      {/* Column 3: Blue Schedule Tile */}
       <div className="flex flex-col items-center">
         <button
           type="button"
           onClick={onOpenSchedule}
-          className="flex h-[56px] w-[56px] items-center justify-center rounded-[16px] bg-[var(--zoom-blue-primary)] text-white shadow-sm transition-all hover:bg-[var(--zoom-blue-hover)] active:scale-[0.97]"
+          className="flex h-[58px] w-[58px] items-center justify-center rounded-[16px] bg-[var(--zoom-blue-primary)] text-white shadow-sm transition-all hover:bg-[var(--zoom-blue-hover)] active:scale-[0.97]"
           aria-label="Schedule a meeting"
         >
           <ScheduleTileIcon day={todayDay} />
         </button>
-        <span className="mt-2 text-[12px] font-medium text-[var(--text-muted)]">Schedule</span>
+        <span className="mt-2 text-[12px] font-normal text-[var(--text-muted)]">Schedule</span>
       </div>
     </div>
   );

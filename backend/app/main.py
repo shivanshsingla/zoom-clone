@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db, init_db
-from app.routers import meetings, participants, users, ws
+from app.routers import chat, meetings, participants, users, ws
 from app.schemas.common import HealthResponse
 from app.services.lifecycle import (
     auto_end_empty_meeting_for_app,
@@ -143,3 +143,4 @@ app.include_router(users.router)
 app.include_router(meetings.router)
 app.include_router(participants.router)
 app.include_router(ws.router)
+app.include_router(chat.router)

@@ -14,6 +14,7 @@ from app.schemas.common import ensure_utc
 from app.schemas.meeting import (
     InstantMeetingRequest,
     MeetingCreatedResponse,
+    MeetingPermissionsUpdateRequest,
     MeetingPublicResponse,
     ScheduleMeetingRequest,
     UpdateMeetingRequest,
@@ -65,6 +66,7 @@ def _participant_count_for_meeting(db: Session, meeting: Meeting) -> int:
             select(func.count(Participant.id)).where(
                 Participant.meeting_id == meeting.id,
                 Participant.left_at.is_(None),
+                Participant.admitted.is_(True),
             )
         )
         return int(count or 0)
@@ -76,6 +78,18 @@ def _participant_count_for_meeting(db: Session, meeting: Meeting) -> int:
         )
         return int(count or 0)
     return 0
+
+
+def meeting_permissions_dict(meeting: Meeting) -> dict:
+    return {
+        "waiting_room_enabled": bool(meeting.waiting_room_enabled),
+        "is_locked": bool(meeting.is_locked),
+        "allow_participant_unmute": bool(meeting.allow_participant_unmute),
+        "allow_participant_video": bool(meeting.allow_participant_video),
+        "allow_participant_chat": bool(meeting.allow_participant_chat),
+        "allow_participant_rename": bool(meeting.allow_participant_rename),
+        "allow_participant_share": bool(meeting.allow_participant_share),
+    }
 
 
 def serialize_meeting(db: Session, meeting: Meeting) -> MeetingPublicResponse:
@@ -97,6 +111,13 @@ def serialize_meeting(db: Session, meeting: Meeting) -> MeetingPublicResponse:
         status=meeting.status,
         host_video_enabled=meeting.host_video_enabled,
         participant_video_enabled=meeting.participant_video_enabled,
+        waiting_room_enabled=bool(meeting.waiting_room_enabled),
+        is_locked=bool(meeting.is_locked),
+        allow_participant_unmute=bool(meeting.allow_participant_unmute),
+        allow_participant_video=bool(meeting.allow_participant_video),
+        allow_participant_chat=bool(meeting.allow_participant_chat),
+        allow_participant_rename=bool(meeting.allow_participant_rename),
+        allow_participant_share=bool(meeting.allow_participant_share),
         participant_count=_participant_count_for_meeting(db, meeting),
         created_at=ensure_utc(meeting.created_at),
         started_at=ensure_utc(meeting.started_at),
@@ -356,3 +377,45 @@ def delete_or_cancel_meeting(
     db.delete(meeting)
     db.commit()
     return "deleted"
+
+
+def update_meeting_permissions(
+    db: Session,
+    raw_code: str,
+    payload: MeetingPermissionsUpdateRequest,
+    host_token: Optional[str],
+) -> Meeting:
+    meeting = get_meeting_or_404(db, raw_code)
+    require_host_token(meeting, host_token)
+
+    if meeting.status in ("completed", "cancelled"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot modify permissions for a {meeting.status} meeting.",
+        )
+
+    if payload.turn_all_off:
+        meeting.allow_participant_unmute = False
+        meeting.allow_participant_video = False
+        meeting.allow_participant_chat = False
+        meeting.allow_participant_rename = False
+        meeting.allow_participant_share = False
+
+    if payload.waiting_room_enabled is not None:
+        meeting.waiting_room_enabled = payload.waiting_room_enabled
+    if payload.is_locked is not None:
+        meeting.is_locked = payload.is_locked
+    if payload.allow_participant_unmute is not None:
+        meeting.allow_participant_unmute = payload.allow_participant_unmute
+    if payload.allow_participant_video is not None:
+        meeting.allow_participant_video = payload.allow_participant_video
+    if payload.allow_participant_chat is not None:
+        meeting.allow_participant_chat = payload.allow_participant_chat
+    if payload.allow_participant_rename is not None:
+        meeting.allow_participant_rename = payload.allow_participant_rename
+    if payload.allow_participant_share is not None:
+        meeting.allow_participant_share = payload.allow_participant_share
+
+    db.commit()
+    db.refresh(meeting)
+    return meeting

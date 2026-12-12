@@ -71,11 +71,11 @@ export function AgendaCard({
   return (
     <section
       aria-label="Meetings Agenda"
-      className="mx-auto mt-5 w-full max-w-[500px] overflow-hidden rounded-[12px] border border-[var(--border-default)] bg-white shadow-[var(--shadow-card-subtle)]"
+      className="mt-4 w-full max-w-[580px] overflow-hidden rounded-[12px] border border-[var(--border-default)] bg-white shadow-[var(--shadow-card-subtle)]"
     >
       {/* Top Info Banner matching dashboard.png */}
       {!bannerDismissed && (
-        <div className="m-2.5 flex items-start justify-between gap-3 rounded-[10px] border border-[#cde0fa] bg-[var(--bg-surface-hover)] px-3.5 py-2.5">
+        <div className="m-3 flex items-start justify-between gap-3 rounded-[10px] border border-[#c2dbfa] bg-[#f5f9ff] px-3.5 py-2.5">
           <div className="flex items-start gap-2.5 text-[12px] leading-[1.45] text-[var(--text-body)]">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--zoom-blue-primary)]" />
             <span>
@@ -190,7 +190,7 @@ export function AgendaCard({
       </div>
 
       {/* Body: Loading / Error / Meetings List / Empty State */}
-      <div className="min-h-[210px] p-3.5">
+      <div className="min-h-[240px] p-4">
         {loading ? (
           <div className="flex min-h-[184px] flex-col items-center justify-center gap-2 text-[13px] text-[var(--text-muted)]">
             <RefreshCw className="h-5 w-5 animate-spin text-[var(--zoom-blue-primary)]" />

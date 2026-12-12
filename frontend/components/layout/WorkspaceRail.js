@@ -16,13 +16,7 @@ export function WorkspaceRail({ active = "home" }) {
 
   const items = [
     { id: "home", label: "Home", href: "/", icon: Home },
-    {
-      id: "chat",
-      label: "Chat",
-      href: null,
-      icon: MessageSquare,
-      placeholderMsg: "Team Chat is a Zoom Workplace placeholder. In-meeting chat is inside the Meeting Room.",
-    },
+    { id: "chat", label: "Chat", href: "/chat", icon: MessageSquare },
     { id: "meetings", label: "Calendar", href: "/meetings", icon: Calendar },
     {
       id: "contacts",
@@ -36,7 +30,7 @@ export function WorkspaceRail({ active = "home" }) {
 
   return (
     <>
-      {/* Desktop Left Icon Rail (#F2F4F6) matching dashboard.png */}
+      {/* Desktop Left Icon Rail (#F2F4F6) matching Workplace reference */}
       <aside
         aria-label="Workspace navigation"
         className="hidden w-[68px] shrink-0 flex-col items-center justify-between bg-[var(--bg-rail)] py-3 md:sticky md:top-[56px] md:flex md:h-[calc(100vh-56px)]"
@@ -47,8 +41,8 @@ export function WorkspaceRail({ active = "home" }) {
             const isActive = active === item.id;
             const baseClass = `flex w-[54px] flex-col items-center justify-center gap-1 rounded-[10px] py-2 text-[11px] font-medium transition-all ${
               isActive
-                ? "bg-white text-[var(--text-primary)] shadow-[var(--shadow-card-subtle)] ring-1 ring-[var(--border-default)]"
-                : "text-[var(--text-muted)] hover:bg-white/60 hover:text-[var(--text-body)]"
+                ? "bg-white text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-[#e2e4e8]"
+                : "text-[var(--text-muted)] hover:bg-white/70 hover:text-[var(--text-primary)]"
             }`;
 
             if (item.href) {
@@ -104,13 +98,22 @@ export function WorkspaceRail({ active = "home" }) {
           <span>Home</span>
         </Link>
         <Link
+          href="/chat"
+          className={`flex flex-col items-center gap-0.5 text-[11px] font-medium ${
+            active === "chat" ? "text-[var(--zoom-blue-primary)]" : "text-[var(--text-muted)]"
+          }`}
+        >
+          <MessageSquare className="h-5 w-5" />
+          <span>Chat</span>
+        </Link>
+        <Link
           href="/meetings"
           className={`flex flex-col items-center gap-0.5 text-[11px] font-medium ${
             active === "meetings" ? "text-[var(--zoom-blue-primary)]" : "text-[var(--text-muted)]"
           }`}
         >
           <Calendar className="h-5 w-5" />
-          <span>Meetings</span>
+          <span>Calendar</span>
         </Link>
         <Link
           href="/schedule"

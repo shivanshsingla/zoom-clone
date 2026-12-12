@@ -42,8 +42,16 @@ def join_meeting(
 
     # Strictly assign role on the server — never trust client-provided role
     is_verified_host = verify_token(host_token, meeting.host_token_hash)
+
+    if meeting.is_locked and not is_verified_host:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This meeting has been locked by the host.",
+        )
+
     assigned_role = "host" if is_verified_host else "participant"
     linked_user_id = meeting.host_id if is_verified_host else None
+    is_admitted = bool(is_verified_host or not meeting.waiting_room_enabled)
 
     session_token = generate_opaque_token()
     participant = Participant(
@@ -51,6 +59,7 @@ def join_meeting(
         user_id=linked_user_id,
         display_name=payload.display_name,
         role=assigned_role,
+        admitted=is_admitted,
         joined_at=utc_now(),
         left_at=None,
         session_token_hash=hash_token(session_token),
@@ -78,6 +87,7 @@ def list_active_participants(
                 Participant.meeting_id == meeting.id,
                 Participant.session_token_hash == token_hash,
                 Participant.left_at.is_(None),
+                Participant.admitted.is_(True),
             )
         )
         has_participant_auth = caller is not None
@@ -94,6 +104,7 @@ def list_active_participants(
             .where(
                 Participant.meeting_id == meeting.id,
                 Participant.left_at.is_(None),
+                Participant.admitted.is_(True),
             )
             .order_by(Participant.joined_at.asc())
         ).all()

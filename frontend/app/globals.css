@@ -3,16 +3,16 @@
 :root {
   /* Light Mode Surfaces */
   --bg-canvas: #ffffff;
-  --bg-rail: #f2f4f6;
+  --bg-rail: #f4f5f7;
   --bg-portal-sidebar: #f7f6fb;
-  --bg-surface-subtle: #eff1f3;
+  --bg-surface-subtle: #eceef2;
   --bg-surface-hover: #fafcff;
   --bg-promo-blue: #f2f8ff;
   --bg-info-banner: #e8f2fd;
   --bg-promo-green: #f0f9f4;
   --bg-warning-banner: #fffbf5;
   --border-warning: #f9f1e7;
-  --border-default: #e6e9ed;
+  --border-default: #e5e7eb;
   --border-input: #c5cbd3;
   --footer-portal-bg: #38394d;
 
@@ -25,12 +25,12 @@
   --zoom-orange-meeting: #ff742e;
   --zoom-orange-hover: #f0651f;
 
-  /* Text Colors */
-  --text-primary: #0d213f;
-  --text-heading-dark: #02031f;
-  --text-body: #2a2b2d;
-  --text-muted: #68696b;
-  --text-subtle: #86909f;
+  /* Text Colors (Neutral Zoom Charcoal) */
+  --text-primary: #222326;
+  --text-heading-dark: #191a1d;
+  --text-body: #2a2b2e;
+  --text-muted: #66696e;
+  --text-subtle: #888b91;
   --text-link: #0f71eb;
 
   /* Dark Mode Meeting Room & Video Stage */

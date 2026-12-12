@@ -39,7 +39,10 @@ export function WorkspaceFeatureChips() {
   ];
 
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+    <div
+      data-testid="workspace-feature-chips"
+      className="mt-6 grid w-full max-w-[580px] grid-cols-1 gap-3 sm:grid-cols-3"
+    >
       {chips.map((chip) => {
         const Icon = chip.icon;
         return (
@@ -47,14 +50,14 @@ export function WorkspaceFeatureChips() {
             key={chip.label}
             type="button"
             onClick={chip.onClick}
-            className="flex h-[44px] min-w-[144px] items-center gap-2.5 rounded-[12px] border border-[var(--border-default)] bg-white px-4 text-[13px] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-card-subtle)] transition-colors hover:bg-[var(--bg-surface-hover)]"
+            className="flex h-[50px] w-full items-center gap-3 rounded-[12px] border border-[var(--border-default)] bg-white px-4 text-[13.5px] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-card-subtle)] transition-colors hover:bg-[var(--bg-surface-hover)]"
           >
             <span
-              className={`flex h-7 w-7 items-center justify-center rounded-[8px] ${chip.iconBg} ${chip.iconColor}`}
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] ${chip.iconBg} ${chip.iconColor}`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4 w-4" strokeWidth={1.85} />
             </span>
-            <span>{chip.label}</span>
+            <span className="truncate">{chip.label}</span>
           </button>
         );
       })}

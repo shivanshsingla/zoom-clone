@@ -3,15 +3,19 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, Calendar as CalendarIcon, Plus, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { MeetingCard } from "@/components/dashboard/MeetingCard";
+import { WorkplaceCalendar } from "@/components/calendar/WorkplaceCalendar";
 import { InviteDialog } from "@/components/meeting/InviteDialog";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyAgendaIllustration } from "@/components/ui/ZoomLogo";
 import {
   deleteMeetingByCode,
+  fetchCurrentUser,
+  getCalendarBannerDismissed,
   getMeetings,
+  getStoredUser,
   startMeetingByCode,
   updateScheduledMeeting,
 } from "@/lib/api";
@@ -22,9 +26,19 @@ function MeetingsContent() {
   const searchParams = useSearchParams();
   const { showToast } = useToast();
 
-  const tab = searchParams.get("tab") === "recent" ? "recent" : "upcoming";
+  const rawTab = searchParams.get("tab");
+  const isListView = rawTab === "upcoming" || rawTab === "recent";
+  const tab = rawTab === "recent" ? "recent" : "upcoming";
+  const initialDateStr = searchParams.get("date") || "";
+
   const [meetings, setMeetings] = useState([]);
+  const [user, setUser] = useState({
+    id: 1,
+    name: "Alex Morgan",
+    email: "alex.morgan@example.com",
+  });
   const [loading, setLoading] = useState(true);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [busyCode, setBusyCode] = useState("");
   const [inviteMeeting, setInviteMeeting] = useState(null);
@@ -55,16 +69,22 @@ function MeetingsContent() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getMeetings({ signal: controller.signal })
-      .then((all) => {
+    Promise.all([
+      getMeetings({ signal: controller.signal }),
+      fetchCurrentUser({ signal: controller.signal }).catch(() => null),
+    ])
+      .then(([all, u]) => {
         if (!controller.signal.aborted) {
           setMeetings(all);
+          if (u) setUser(u);
+          setBannerDismissed(getCalendarBannerDismissed());
           setLoadError("");
           setLoading(false);
         }
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
+          setBannerDismissed(getCalendarBannerDismissed());
           setLoadError(err?.message || "Unable to load meetings from backend.");
           setLoading(false);
         }
@@ -145,126 +165,156 @@ function MeetingsContent() {
   };
 
   return (
-    <div className="mx-auto max-w-[920px] px-4 py-7 sm:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] font-bold text-[var(--text-heading-dark)]">
-            Meetings
-          </h1>
-          <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
-            Manage scheduled upcoming meetings and review completed sessions.
-          </p>
-        </div>
+    <>
+      {!isListView ? (
+        <WorkplaceCalendar
+          key={bannerDismissed ? "dismissed" : "visible"}
+          user={user}
+          meetings={meetings}
+          loading={loading}
+          loadError={loadError}
+          initialDateStr={initialDateStr}
+          initialBannerDismissed={bannerDismissed}
+          busyCode={busyCode}
+          onRefresh={() => loadMeetings()}
+          onStartMeeting={handleStart}
+          onEditMeeting={openEditModal}
+          onCopyInvite={(item) => setInviteMeeting(item)}
+          onDeleteMeeting={handleDelete}
+          onOpenListTab={(targetTab) => router.push(`/meetings?tab=${targetTab}`)}
+        />
+      ) : (
+        <div className="mx-auto max-w-[920px] px-4 py-7 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-[22px] font-bold text-[var(--text-heading-dark)]">
+                Meetings
+              </h1>
+              <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
+                Manage scheduled upcoming meetings and review completed sessions.
+              </p>
+            </div>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => loadMeetings()}
-            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-[var(--border-default)] bg-white px-3 text-[12px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-surface-subtle)] hover:text-[var(--text-primary)]"
-            title="Refresh meetings"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => router.push("/meetings")}
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-[var(--border-default)] bg-white px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)]"
+              >
+                <CalendarIcon className="h-3.5 w-3.5 text-[var(--zoom-blue-primary)]" />
+                <span>Calendar View</span>
+              </button>
 
-          <Link
-            href="/schedule"
-            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[var(--zoom-blue-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--zoom-blue-hover)]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Schedule a Meeting</span>
-          </Link>
-        </div>
-      </div>
+              <button
+                type="button"
+                onClick={() => loadMeetings()}
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-[var(--border-default)] bg-white px-3 text-[12px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-surface-subtle)] hover:text-[var(--text-primary)]"
+                title="Refresh meetings"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
 
-      {/* Tabs */}
-      <div className="mt-6 flex items-center gap-6 border-b border-[var(--border-default)]">
-        <button
-          type="button"
-          onClick={() => router.replace("/meetings?tab=upcoming")}
-          className={`border-b-2 pb-2.5 text-[14px] font-semibold transition-colors ${
-            tab === "upcoming"
-              ? "border-[var(--zoom-blue-primary)] text-[var(--zoom-blue-primary)]"
-              : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          }`}
-        >
-          Upcoming ({upcoming.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => router.replace("/meetings?tab=recent")}
-          className={`border-b-2 pb-2.5 text-[14px] font-semibold transition-colors ${
-            tab === "recent"
-              ? "border-[var(--zoom-blue-primary)] text-[var(--zoom-blue-primary)]"
-              : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          }`}
-        >
-          Previous / Recent ({recent.length})
-        </button>
-      </div>
-
-      {/* List / Loading / Error / Empty State */}
-      <div className="mt-5">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-white py-14 text-[13px] text-[var(--text-muted)]">
-            <RefreshCw className="mb-2 h-5 w-5 animate-spin text-[var(--zoom-blue-primary)]" />
-            <span>Loading meetings...</span>
+              <Link
+                href="/schedule?from=list"
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[var(--zoom-blue-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--zoom-blue-hover)]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Schedule a Meeting</span>
+              </Link>
+            </div>
           </div>
-        ) : loadError ? (
-          <div className="flex flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-white py-12 text-center">
-            <AlertCircle className="h-6 w-6 text-[#d9383a]" />
-            <p className="mt-2 text-[14px] font-medium text-[var(--text-primary)]">
-              {loadError}
-            </p>
+
+          {/* Tabs */}
+          <div className="mt-6 flex items-center gap-6 border-b border-[var(--border-default)]">
             <button
               type="button"
-              onClick={() => loadMeetings()}
-              className="mt-4 inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[var(--zoom-blue-tint-btn)] px-4 text-[13px] font-semibold text-[var(--zoom-blue-primary)] hover:bg-[#dceafb]"
+              onClick={() => router.replace("/meetings?tab=upcoming")}
+              className={`border-b-2 pb-2.5 text-[14px] font-semibold transition-colors ${
+                tab === "upcoming"
+                  ? "border-[var(--zoom-blue-primary)] text-[var(--zoom-blue-primary)]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry</span>
+              Upcoming ({upcoming.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.replace("/meetings?tab=recent")}
+              className={`border-b-2 pb-2.5 text-[14px] font-semibold transition-colors ${
+                tab === "recent"
+                  ? "border-[var(--zoom-blue-primary)] text-[var(--zoom-blue-primary)]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Previous / Recent ({recent.length})
             </button>
           </div>
-        ) : activeList.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-white py-14 text-center">
-            <EmptyAgendaIllustration />
-            <h2 className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">
-              {tab === "upcoming"
-                ? "No upcoming meetings scheduled"
-                : "No recent meetings found"}
-            </h2>
-            <p className="mt-1 max-w-[360px] text-[13px] text-[var(--text-muted)]">
-              {tab === "upcoming"
-                ? "Schedule a new meeting or start an instant meeting from the Home dashboard."
-                : "Completed meetings will appear here once ended."}
-            </p>
-            {tab === "upcoming" && (
-              <Link
-                href="/schedule"
-                className="mt-4 inline-flex h-[36px] items-center rounded-[8px] bg-[var(--zoom-blue-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--zoom-blue-hover)]"
-              >
-                Schedule a Meeting
-              </Link>
+
+          {/* List / Loading / Error / Empty State */}
+          <div className="mt-5">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-white py-14 text-[13px] text-[var(--text-muted)]">
+                <RefreshCw className="mb-2 h-5 w-5 animate-spin text-[var(--zoom-blue-primary)]" />
+                <span>Loading meetings...</span>
+              </div>
+            ) : loadError ? (
+              <div className="flex flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-white py-12 text-center">
+                <AlertCircle className="h-6 w-6 text-[#d9383a]" />
+                <p className="mt-2 text-[14px] font-medium text-[var(--text-primary)]">
+                  {loadError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => loadMeetings()}
+                  className="mt-4 inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[var(--zoom-blue-tint-btn)] px-4 text-[13px] font-semibold text-[var(--zoom-blue-primary)] hover:bg-[#dceafb]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Retry</span>
+                </button>
+              </div>
+            ) : activeList.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-white py-14 text-center">
+                <EmptyAgendaIllustration />
+                <h2 className="mt-3 text-[15px] font-semibold text-[var(--text-primary)]">
+                  {tab === "upcoming"
+                    ? "No upcoming meetings scheduled"
+                    : "No recent meetings found"}
+                </h2>
+                <p className="mt-1 max-w-[360px] text-[13px] text-[var(--text-muted)]">
+                  {tab === "upcoming"
+                    ? "Schedule a new meeting or start an instant meeting from the Home dashboard."
+                    : "Completed meetings will appear here once ended."}
+                </p>
+                {tab === "upcoming" && (
+                  <Link
+                    href="/schedule?from=list"
+                    className="mt-4 inline-flex h-[36px] items-center rounded-[8px] bg-[var(--zoom-blue-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--zoom-blue-hover)]"
+                  >
+                    Schedule a Meeting
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {activeList.map((m) => (
+                  <MeetingCard
+                    key={m.id}
+                    meeting={m}
+                    variant={tab}
+                    busy={busyCode === m.meeting_code}
+                    onStart={handleStart}
+                    onEdit={openEditModal}
+                    onCopyInvite={(item) => setInviteMeeting(item)}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
             )}
           </div>
-        ) : (
-          <div className="space-y-3">
-            {activeList.map((m) => (
-              <MeetingCard
-                key={m.id}
-                meeting={m}
-                variant={tab}
-                busy={busyCode === m.meeting_code}
-                onStart={handleStart}
-                onEdit={openEditModal}
-                onCopyInvite={(item) => setInviteMeeting(item)}
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <InviteDialog
         isOpen={Boolean(inviteMeeting)}
@@ -345,7 +395,7 @@ function MeetingsContent() {
           </div>
         </form>
       </Modal>
-    </div>
+    </>
   );
 }
 

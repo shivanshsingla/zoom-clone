@@ -89,6 +89,7 @@ function PreJoinContent() {
         participant_id: joined.participant.id,
         display_name: joined.participant.display_name,
         role: joined.participant.role,
+        admitted: joined.admitted !== false,
         session_token: joined.session_token,
         audioOn: media.audioOn,
         videoOn: media.videoOn,

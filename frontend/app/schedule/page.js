@@ -1,11 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronLeft, Star, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ScheduleForm } from "@/components/meeting/ScheduleForm";
 import { useToast } from "@/hooks/useToast";
+
+function SchedulePageFormWrapper() {
+  const searchParams = useSearchParams();
+  return (
+    <ScheduleForm
+      initialDate={searchParams.get("date") || ""}
+      initialTime={searchParams.get("time") || ""}
+      initialPeriod={searchParams.get("period") || ""}
+      returnTo={searchParams.get("from") || ""}
+    />
+  );
+}
 
 export default function ScheduleMeetingPage() {
   const { showToast } = useToast();
@@ -90,7 +103,9 @@ export default function ScheduleMeetingPage() {
             <span>Back to Meetings</span>
           </Link>
 
-          <ScheduleForm />
+          <Suspense fallback={<div className="py-6 text-[13px] text-[var(--text-muted)]">Loading schedule form...</div>}>
+            <SchedulePageFormWrapper />
+          </Suspense>
         </div>
       </div>
     </AppShell>
