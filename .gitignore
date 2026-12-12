@@ -1,0 +1,38 @@
+# Python / Backend
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Frontend
+node_modules/
+frontend/node_modules/
+.next/
+frontend/.next/
+out/
+frontend/out/
+.env.local
+frontend/.env*.local
+
+# Logs, Temp, Browser Caches & Private References
+*.log
+logs/
+tmp/
+.cache/
+.playwright/
+.playwright-mcp/
+playwright-report/
+test-results/
+coverage/
+docs/references/
+
+# OS
+.DS_Store
