@@ -16,7 +16,13 @@ export function QuickActionGrid({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [startWithVideo, setStartWithVideo] = useState(true);
+  const [todayDay, setTodayDay] = useState("");
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setTodayDay(String(new Date().getDate())), 0);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -28,8 +34,6 @@ export function QuickActionGrid({
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [menuOpen]);
-
-  const todayDay = String(new Date().getDate());
 
   return (
     <div

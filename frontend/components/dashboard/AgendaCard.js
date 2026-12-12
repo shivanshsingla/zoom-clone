@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   Calendar as CalendarIcon,
@@ -30,11 +30,16 @@ export function AgendaCard({
   onCopyInvite,
   onScheduleClick,
 }) {
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(null);
   const [bannerDismissed, setBannerDismissed] = useState(() =>
     getCalendarBannerDismissed()
   );
   const [activeTab, setActiveTab] = useState("today"); // today | upcoming | recent
+
+  useEffect(() => {
+    const t = setTimeout(() => setSelectedDate(new Date()), 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const dismissBanner = () => {
     setBannerDismissed(true);
@@ -43,15 +48,18 @@ export function AgendaCard({
 
   const shiftDay = (delta) => {
     setSelectedDate((prev) => {
-      const next = new Date(prev);
-      next.setDate(prev.getDate() + delta);
+      const base = prev || new Date();
+      const next = new Date(base);
+      next.setDate(base.getDate() + delta);
       return next;
     });
   };
 
-  const dayMeetings = meetings
-    .filter((m) => m.status !== "ended" && isSameLocalDay(m.scheduled_start, selectedDate))
-    .sort((a, b) => new Date(a.scheduled_start) - new Date(b.scheduled_start));
+  const dayMeetings = selectedDate
+    ? meetings
+        .filter((m) => m.status !== "ended" && isSameLocalDay(m.scheduled_start, selectedDate))
+        .sort((a, b) => new Date(a.scheduled_start) - new Date(b.scheduled_start))
+    : [];
 
   const upcomingMeetings = meetings
     .filter((m) => m.status === "scheduled" || m.status === "active")
@@ -109,7 +117,7 @@ export function AgendaCard({
             onClick={() => setActiveTab("today")}
             className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--text-primary)] hover:text-[var(--zoom-blue-primary)]"
           >
-            <span>{formatShortAgendaDate(selectedDate)}</span>
+            <span>{selectedDate ? formatShortAgendaDate(selectedDate) : "Today"}</span>
             <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
           </button>
         </div>
