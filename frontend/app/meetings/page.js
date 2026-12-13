@@ -168,7 +168,7 @@ function MeetingsContent() {
     <>
       {!isListView ? (
         <WorkplaceCalendar
-          key={bannerDismissed ? "dismissed" : "visible"}
+          key={`${bannerDismissed ? "dismissed" : "visible"}:${initialDateStr || "default"}`}
           user={user}
           meetings={meetings}
           loading={loading}

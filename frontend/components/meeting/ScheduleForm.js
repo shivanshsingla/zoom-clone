@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, AlertTriangle, Calendar, ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { createScheduledMeeting } from "@/lib/api";
+import { toLocalDateKey } from "@/lib/calendarUtils";
 import { useToast } from "@/hooks/useToast";
 
 const TIME_OPTIONS = [
@@ -155,7 +156,7 @@ export function ScheduleForm({
 
     setSaving(true);
     try {
-      await createScheduledMeeting({
+      const created = await createScheduledMeeting({
         title: title.trim(),
         description,
         scheduled_at: scheduledAtUtc,
@@ -169,7 +170,10 @@ export function ScheduleForm({
       if (returnTo === "list") {
         router.push("/meetings?tab=upcoming");
       } else {
-        router.push(`/meetings?date=${encodeURIComponent(dateStr)}`);
+        const scheduledLocalDate = created?.scheduled_start
+          ? toLocalDateKey(new Date(created.scheduled_start))
+          : dateStr;
+        router.push(`/meetings?date=${encodeURIComponent(scheduledLocalDate || dateStr)}`);
       }
     } catch (err) {
       setSubmitError(err?.message || "Failed to schedule meeting.");

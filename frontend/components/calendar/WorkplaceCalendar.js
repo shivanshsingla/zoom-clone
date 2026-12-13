@@ -57,6 +57,18 @@ const VIEW_LABELS = {
   month: "Month",
 };
 
+function parseLocalDateParam(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const parsed = new Date(y, m - 1, d);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function isWeekendDate(date) {
+  const day = date.getDay();
+  return day === 0 || day === 6;
+}
+
 export function WorkplaceCalendar({
   user,
   meetings,
@@ -76,18 +88,16 @@ export function WorkplaceCalendar({
   const gridScrollRef = useRef(null);
 
   const [today] = useState(() => new Date());
-  const [selectedDate, setSelectedDate] = useState(() => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(initialDateStr)) {
-      const [y, m, d] = initialDateStr.split("-").map(Number);
-      const parsed = new Date(y, m - 1, d);
-      if (!Number.isNaN(parsed.getTime())) return parsed;
-    }
-    return new Date();
-  });
+  const [selectedDate, setSelectedDate] = useState(
+    () => parseLocalDateParam(initialDateStr) || new Date()
+  );
   const [miniMonthDate, setMiniMonthDate] = useState(
     () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
   );
-  const [viewMode, setViewMode] = useState("work_week");
+  const [viewMode, setViewMode] = useState(() => {
+    const requested = parseLocalDateParam(initialDateStr);
+    return requested && isWeekendDate(requested) ? "week" : "work_week";
+  });
   const [bannerDismissed, setBannerDismissed] = useState(initialBannerDismissed);
   const [ownerVisible, setOwnerVisible] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all"); // all | upcoming | ended | hide_sample
@@ -170,6 +180,9 @@ export function WorkplaceCalendar({
     const now = new Date();
     setSelectedDate(now);
     setMiniMonthDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    if (viewMode === "work_week" && isWeekendDate(now)) {
+      setViewMode("week");
+    }
   };
 
   const shiftMainPeriod = (delta) => {
@@ -187,6 +200,9 @@ export function WorkplaceCalendar({
 
   const selectMiniDate = (dayDate) => {
     setSelectedDate(dayDate);
+    if (viewMode === "work_week" && isWeekendDate(dayDate)) {
+      setViewMode("week");
+    }
     if (
       dayDate.getMonth() !== miniMonthDate.getMonth() ||
       dayDate.getFullYear() !== miniMonthDate.getFullYear()
@@ -606,6 +622,8 @@ export function WorkplaceCalendar({
                             className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[12px] ${
                               isTodayDay
                                 ? "bg-[var(--zoom-blue-primary)] font-semibold text-white"
+                                : isSameDay(dayDate, selectedDate)
+                                ? "bg-[#e8f2fd] font-semibold text-[var(--zoom-blue-primary)]"
                                 : inMonth
                                 ? "font-medium text-[var(--text-body)]"
                                 : "text-[#9ca3af]"
@@ -675,10 +693,8 @@ export function WorkplaceCalendar({
                         >
                           <span
                             className={
-                              isTodayCol
+                              isTodayCol || isSelectedCol
                                 ? "font-semibold text-[var(--zoom-blue-primary)]"
-                                : isSelectedCol
-                                ? "text-[var(--text-primary)]"
                                 : "text-[#4b5563]"
                             }
                           >
@@ -688,6 +704,8 @@ export function WorkplaceCalendar({
                             className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1 text-[12px] ${
                               isTodayCol
                                 ? "bg-[var(--zoom-blue-primary)] font-semibold text-white"
+                                : isSelectedCol
+                                ? "bg-[#e8f2fd] font-semibold text-[var(--zoom-blue-primary)]"
                                 : "text-[#4b5563]"
                             }`}
                           >

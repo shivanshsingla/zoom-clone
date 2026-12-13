@@ -73,7 +73,7 @@ function extractErrorMessage(data, fallbackStatus) {
 
 export async function apiRequest(
   path,
-  { method = "GET", body = undefined, headers = {}, timeoutMs = 10000, signal, keepalive = false } = {}
+  { method = "GET", body = undefined, headers = {}, timeoutMs = 45000, signal, keepalive = false } = {}
 ) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

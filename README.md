@@ -140,7 +140,7 @@ Key frontend variables:
 - **Vercel (Frontend):** Root Directory `frontend`, Next.js build (`npm run build`), `NEXT_PUBLIC_API_BASE_URL=https://zoom-clone-backend-inup.onrender.com`, `NEXT_PUBLIC_WS_BASE_URL=wss://zoom-clone-backend-inup.onrender.com`.
 - **Render (Backend):** Root Directory `backend`, Start Command `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`, `CORS_ORIGINS` & `FRONTEND_BASE_URL` including `https://zoom-clone-smoky-six.vercel.app`, strong `APP_SECRET_KEY`.
   - *Single Worker Note:* `--workers 1` is required because `MeetingConnectionManager` stores active room WebSockets in process memory.
-  - *SQLite Persistence Note:* On Render free/ephemeral instances without a mounted persistent disk, SQLite resets across cold restarts/redeploys (`init_db()` recreates tables automatically; run `python seed.py` or include `python seed.py && uvicorn ...` in the Render start command to restore sample meetings cleanly). Mount a Render persistent disk and point `DATABASE_URL=sqlite:////var/data/zoom_clone.db` for cross-deploy persistence.
+  - *Cold Start & Ephemeral SQLite Persistence Note:* On Render free/ephemeral instances without a mounted persistent disk, the container spins down after idle periods (~30–45s cold boot; frontend API requests allow a `45s` timeout to tolerate wake-up) and resets the local filesystem across restarts/redeploys. Re-running `python seed.py` in the start command only re-populates the idempotent demo dataset (`Alex Morgan` + `3` upcoming + `3` completed meetings) and does **not** persist user-created data across restarts—mount a Render persistent disk and point `DATABASE_URL=sqlite:////var/data/zoom_clone.db` for true persistence.
 
 ---
 
@@ -205,6 +205,6 @@ cd frontend && npm run lint && npm run build
 
 - **Default Demo User:** No full login/OAuth system; dashboard assumes shared default user (`Alex Morgan`). Host tokens reside in browser `localStorage`; participant tokens live in `sessionStorage`; seeded sample meetings remain `Read-only`.
 - **P2P Mesh & Cooperative Permissions:** Mesh scales cleanly to **2–6 participants** without a media server. Client-side mute/stop-video/share locks are coordinated via server signaling and honored by the official client, not enforced at media-packet level without an SFU.
-- **NAT Traversal:** Public STUN works across standard NATs; restrictive corporate/mobile firewalls require configuring a TURN server (`WEBRTC_TURN_URLS` + `WEBRTC_TURN_SHARED_SECRET`).
+- **NAT Traversal:** Public STUN (`stun:stun.l.google.com:19302`) works across standard NATs; `WEBRTC_TURN_URLS` is currently unconfigured in deployment, so symmetric NATs or strict corporate/mobile firewalls require setting up a TURN relay (`WEBRTC_TURN_URLS` + `WEBRTC_TURN_SHARED_SECRET`).
 - **Unsupported Zoom UI Controls Clearly Marked:** Notes/Annotation, panel pop-out, in-meeting rich-text formatting/file uploads, meeting language interpretation, Zoom AI Companion, Whiteboards, and Live Captions are clearly marked unavailable in this prototype.
 - **Chat Separation:** In-meeting chat is session-scoped (transient WebSocket broadcast), separate from persisted Workplace Chat threads (`/chat`).
